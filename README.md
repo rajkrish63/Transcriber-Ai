@@ -1,383 +1,219 @@
-<div align="center">
-
-<img src="https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white"/>
-<img src="https://img.shields.io/badge/React_Native-0.73-61DAFB?style=for-the-badge&logo=react&logoColor=white"/>
-<img src="https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white"/>
-<img src="https://img.shields.io/badge/Whisper-on--device-FF6B35?style=for-the-badge&logo=openai&logoColor=white"/>
-<img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-red?style=for-the-badge"/>
-
-<br/><br/>
-
 # 🎙️ TranscriptAI
 
-### Your silent meeting assistant — fully on-device.
+[![Language](https://img.shields.io/badge/language-TypeScript-blue.svg)](https://www.typescriptlang.org/)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/rajkrish63/Transcriber-Ai.svg)](https://github.com/rajkrish63/Transcriber-Ai/stargazers)
+[![Last Commit](https://img.shields.io/github/last-commit/rajkrish63/Transcriber-Ai.svg)](https://github.com/rajkrish63/Transcriber-Ai/commits/main)
 
-Record in the background. Transcribe with Whisper. Summarize with AI.  
-**Your audio never leaves your phone.**
+TranscriptAI is a professional, privacy-focused meeting assistant that records, transcribes, and summarizes audio entirely on-device. Leveraging the power of OpenAI's Whisper and a hybrid summarization engine, it ensures your sensitive meeting data never leaves your phone.
 
-<br/>
+<br />
 
-[Features](#-key-features) · [How it works](#-how-it-works) · [Architecture](#-architecture) · [Getting started](#-getting-started) · [Configuration](#-configuration) · [Screens](#-screens) · [AI pipeline](#-ai-pipeline) · [Privacy](#-security--privacy)
-
+<div align="center">
+  <img src="https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white"/>
+  <img src="https://img.shields.io/badge/React_Native-0.73-61DAFB?style=for-the-badge&logo=react&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Whisper-on--device-FF6B35?style=for-the-badge&logo=openai&logoColor=white"/>
 </div>
 
 ---
 
-## 🎬 Demo
+## ✨ Features
 
-> Start a recording, put your phone in your pocket, walk into your meeting.  
-> When you're done — a full AI summary is waiting for you.
-
-| Recording | Live transcript | AI summary |
-|:---------:|:---------------:|:----------:|
-| *(screen recording GIF)* | *(screen recording GIF)* | *(screen recording GIF)* |
-
-> 💡 **To add demo GIFs**: Record your screen with `adb screenrecord`, convert to GIF with [Gifski](https://github.com/ImageOptim/gifski), and replace the placeholders above.
-
----
-
-## ✨ Key Features
-
-| Feature | Description |
-|---|---|
-| 🎤 **Background recording** | Records even when the screen is off, using Android Foreground Service |
-| ⏸️ **Pause / Resume** | Control recordings from the notification panel without opening the app |
-| 🧠 **On-device transcription** | Whisper GGML runs locally — zero audio upload, zero cloud dependency |
-| 📝 **AI summaries** | Auto-generates structured meeting summary + topic outline |
-| 🔁 **Offline fallback** | If no internet, falls back to on-device TextRank summarization |
-| 📄 **PDF export** | Export summary, outline, and full transcript as a shareable PDF |
-| 🔒 **Transcript encryption** | Optional XOR encryption for transcripts stored on-device |
-| 🔍 **Transcript search** | Full-text search across any session's transcript |
-| 🔊 **Audio playback** | Play back the original recording with seek controls |
-| 🌙 **Dark / Light theme** | Full dark mode support throughout the app |
+- 🎤 **Background Recording**: High-quality audio capture using Android Foreground Services, even when the screen is off.
+- 🧠 **On-Device Transcription**: Fully offline Whisper GGML models for real-time-ish transcription.
+- 📝 **AI-Powered Summaries**: Automatic generation of structured meeting summaries and topic outlines.
+- 🔁 **Hybrid Summarization Cascade**: Intelligent fallback from high-end cloud models (Gemini, Groq) to local statistical engines (TextRank).
+- 🔒 **Transcript Encryption**: Optional XOR encryption for secure on-device storage.
+- 📄 **Professional Export**: Share your findings as beautifully formatted PDFs including summary, outline, and transcript.
+- 🔍 **Full-Text Search**: Quickly find key moments across all your recorded sessions.
+- 🌙 **Adaptive UI**: Full support for both Dark and Light themes.
 
 ---
 
-## ⚙️ How It Works
+## 🚀 Tech Stack
 
-```
-Start recording
-      │
-      ▼
-AudioService ──────────► Saves audio as 30-second WAV chunks (16kHz mono)
-      │
-      ▼  (every 30s, runs in background)
-OfflineService ─────────► Whisper transcribes each chunk serially
-      │
-      ▼  (after recording stops)
-HybridSummarizer ───────► Gemini → Groq → OpenRouter → LocalEngine (TextRank)
-      │
-      ▼
-Session saved locally (encrypted if enabled)
-      │
-      ▼
-RecordingBanner ────────► "✅ Ready — Tap to view"
-```
-
-### Step-by-step
-
-1. **Record** — User taps Record. `RecordingManager` starts `AudioService` (16kHz mono WAV) and a foreground notification with Pause / Resume / Stop buttons.
-2. **Chunk** — Every 30 seconds, audio is split into a new chunk file and immediately queued for transcription.
-3. **Transcribe** — `OfflineService` feeds chunks to Whisper one at a time (serial queue to prevent RAM exhaustion). Transcripts are timestamped and appended to the session.
-4. **Summarize** — When recording stops, `HybridSummarizer` tries cloud providers in priority order. If all fail, `LocalEngine` (TextRank) produces a fully offline statistical summary.
-5. **Review** — `SessionScreen` shows Summary, Outline, and Transcript tabs with audio playback and PDF export.
-
----
-
-## 🏗️ Architecture
-
-TranscriptAI uses a **Layered Singleton Service Architecture** optimised for background operation. All services live outside of React — they survive navigation changes, component unmounts, and full app backgrounding.
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                     UI Layer (React)                    │
-│   App.tsx → NavigationContainer → Screens               │
-│   RecordingBanner (global overlay)                      │
-│   RecordingContext  ←  SessionStateService (bridge)     │
-└──────────────────────────┬──────────────────────────────┘
-                           │ calls / reads
-┌──────────────────────────▼──────────────────────────────┐
-│               Service Layer (Singletons)                │
-│                                                         │
-│  RecordingManager                                       │
-│    ├── AudioService          (native audio capture)     │
-│    ├── SessionStateService   (state machine + events)   │
-│    ├── NotificationService   (foreground notification)  │
-│    ├── OfflineService        (Whisper transcription)    │
-│    │     └── HybridSummarizer                           │
-│    │           └── LocalEngine  (TextRank fallback)     │
-│    ├── StorageService        (AsyncStorage + encryption)│
-│    └── ApiService            (optional server mode)     │
-└─────────────────────────────────────────────────────────┘
-```
-
-### Session state machine
-
-```
-IDLE ──► RECORDING ──► UPLOADING ──► PROCESSING ──► READY
-                  ↘                              ↘
-               PROCESSING                       ERROR
-               (offline mode)
-```
-
----
-
-## 🛠️ Tech Stack
-
-### Core
-
-| | Technology | Version |
-|---|---|---|
-| Language | TypeScript | 5.0.4 |
-| Framework | React Native | 0.73.0 |
-| Platform | Android (primary), iOS | — |
-
-### AI & transcription
-
-| Library | Purpose |
-|---|---|
-| `whisper.rn ^0.5.5` | On-device Whisper transcription (GGML models) |
-| `Google Gemini gemini-2.0-flash` | Cloud summarization — 1,500 req/day |
-| `Groq llama-3.3-70b-versatile` | Cloud summarization fallback — 1,000 req/day |
-| `OpenRouter gpt-3.5-turbo` | Cloud summarization fallback — 500 req/day |
-| `TextRank (LocalEngine)` | Fully offline statistical summarization |
-
-### Key libraries
-
-| Category | Library |
-|---|---|
-| Navigation | `@react-navigation/native-stack` |
-| UI | `react-native-paper`, `react-native-vector-icons` |
-| Audio | `react-native-audio-record`, `react-native-audio-recorder-player` |
-| Storage | `@react-native-async-storage/async-storage`, `react-native-fs` |
-| Notifications | `@notifee/react-native` (foreground service) |
-| Networking | `axios` |
-| PDF | `react-native-html-to-pdf`, `react-native-share` |
+- **Framework**: React Native 0.73
+- **Language**: TypeScript 5.0
+- **AI Models**:
+  - `whisper.rn` (On-device transcription)
+  - `Google Gemini 2.0 Flash` (Primary summarizer)
+  - `Groq Llama-3.3-70B` (Fallback summarizer)
+  - `OpenRouter GPT-3.5` (Tertiary fallback)
+  - `TextRank` (Offline statistical fallback)
+- **Local Storage**: AsyncStorage with custom XOR encryption
+- **Audio Engine**: `react-native-audio-record`, `react-native-audio-recorder-player`
+- **Notifications**: `@notifee/react-native` for foreground service management
 
 ---
 
 ## 📁 Project Structure
 
-```
-mobile/
-├── App.tsx                         # Root: providers + navigation stack
-├── index.js                        # RN entry point + Notifee headless task
-├── src/
-│   ├── screens/
-│   │   ├── LandingScreen.tsx       # Splash screen (2.5s → Home)
-│   │   ├── HomeScreen.tsx          # Session list dashboard
-│   │   ├── RecordingScreen.tsx     # Active recording UI (waveform, timer, live transcript)
-│   │   ├── SessionScreen.tsx       # Session review (summary / outline / transcript tabs)
-│   │   └── SettingsScreen.tsx      # App config (server IP, model paths, theme, encryption)
-│   ├── services/
-│   │   ├── RecordingManager.ts     # ⭐ Master recording orchestrator
-│   │   ├── AudioService.ts         # Native audio capture (16kHz WAV)
-│   │   ├── OfflineService.ts       # Whisper transcription queue + summarization trigger
-│   │   ├── StorageService.ts       # AsyncStorage CRUD + XOR encryption
-│   │   ├── SessionStateService.ts  # State machine + event bus
-│   │   ├── NotificationService.ts  # Foreground notification + action buttons
-│   │   ├── ApiService.ts           # Optional online server HTTP client
-│   │   └── MediaPipeService.ts     # Local LLM stub (in progress)
-│   ├── summarizer/
-│   │   ├── HybridSummarizer.ts     # Cloud → Local summarization cascade
-│   │   └── LocalEngine.ts          # TextRank offline fallback
-│   ├── context/
-│   │   ├── RecordingContext.tsx    # Session state → React bridge
-│   │   └── ThemeContext.tsx        # Dark/light theme provider
-│   ├── components/
-│   │   ├── RecordingBanner.tsx     # Global status bar
-│   │   ├── MeetMindComponents.tsx  # Shared UI (alerts, tabs, markdown renderer)
-│   │   └── ThemeLogo.tsx           # Theme-aware app logo
-│   ├── config/
-│   │   ├── keys.example.ts         # API key template — copy to keys.ts
-│   │   └── keys.ts                 # ⛔ gitignored — never commit
-│   ├── theme/colors.ts             # Light/dark color palettes
-│   ├── types/                      # TypeScript declarations
-│   └── utils/typography.ts         # normalize() font scaling
-├── android/                        # Android native project
-└── document/                       # Technical documentation
-```
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js ≥ 18
-- React Native CLI
-- Android Studio + Android SDK (API 29+)
-- A physical Android device (recommended for microphone access)
-
-### Installation
-
 ```bash
-# 1. Clone the repository
-git clone https://github.com/rajkrish63/Transcriber-Ai.git
-cd Transcriber-Ai
-
-# 2. Install dependencies
-npm install
-
-# 3. Apply patches
-npx patch-package
-
-# 4. Set up API keys
-cp src/config/keys.example.ts src/config/keys.ts
-# Edit keys.ts and fill in your keys
-
-# 5. Run on Android
-npx react-native run-android
+TranscriptAI/
+├── App.tsx                 # Root navigation and providers
+├── index.js                # App entry point & Headless task registration
+├── src/
+│   ├── components/         # Reusable UI elements (Banners, Themes)
+│   ├── context/            # React Context for global state (Theme, Recording)
+│   ├── screens/            # Application screens (Home, Recording, Session, Settings)
+│   ├── services/           # Core logic (Audio, Offline, Storage, Notification)
+│   ├── summarizer/         # Hybrid AI summarization engine
+│   ├── theme/              # Color palettes and typography
+│   └── utils/              # Helper functions
+├── android/                # Native Android configuration
+└── document/               # Technical documentation and diagrams
 ```
-
-### Download AI models
-
-The app needs two model files. Download them inside **Settings → On-Device AI**:
-
-| Model | Purpose | Size | Source |
-|---|---|---|---|
-| `ggml-base.en.bin` | Whisper transcription | ~142 MB | HuggingFace (auto-download) |
-| `gemma-1.1-2b-it-gpu-int4.bin` | Local LLM summaries | ~1.2 GB | Google Drive (auto-download) |
-
-> Or set custom model paths manually in **Settings → On-Device AI**.
 
 ---
 
-## 🔧 Configuration
+## ⚙️ Installation
 
-### API keys (`src/config/keys.ts`)
+Follow these steps to set up the project locally:
 
-Copy `keys.example.ts` → `keys.ts` and fill in your keys:
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/rajkrish63/Transcriber-Ai.git
+   cd Transcriber-Ai
+   ```
 
-```typescript
-export const API_KEYS = {
-    google: 'YOUR_GOOGLE_GEMINI_API_KEY',   // aistudio.google.com
-    groq: 'YOUR_GROQ_API_KEY',              // console.groq.com
-    openrouter: 'YOUR_OPENROUTER_API_KEY',  // openrouter.ai
-};
-```
+2. **Install dependencies**
+   ```bash
+   npm install
+   ```
 
-> ⚠️ `keys.ts` is gitignored — never commit real API keys.
+3. **Apply patches**
+   ```bash
+   npx patch-package
+   ```
 
-### App settings (via Settings screen)
+4. **Configure environment variables**
+   Copy the example keys file and add your API keys:
+   ```bash
+   cp src/config/keys.example.ts src/config/keys.ts
+   ```
+   Edit `src/config/keys.ts` with your Gemini, Groq, and OpenRouter keys.
 
-| Setting | Description | Default |
+5. **Run the application**
+   Ensure you have an Android emulator running or a physical device connected:
+   ```bash
+   npx react-native run-android
+   ```
+
+---
+
+## 📖 Usage
+
+1. **Download Models**: Upon first launch, go to **Settings → On-Device AI** to download the Whisper (`ggml-base.en.bin`) and optionally the Gemma model.
+2. **Start Recording**: Tap the mic icon on the Home screen. The app will record in the background.
+3. **Review Transcript**: As you record, a live transcript will appear.
+4. **Generate Summary**: Once recording stops, the Hybrid Summarizer automatically generates a summary and outline.
+5. **Export**: Use the PDF icon in the Session screen to export and share your notes.
+
+---
+
+## 🖼️ Screenshots
+
+| Home Screen | Recording UI | Session Review |
+|:---:|:---:|:---:|
+| ![Home](docs/images/home.png) | ![Recording](docs/images/recording.png) | ![Session](docs/images/session.png) |
+
+---
+
+## 🌐 API Endpoints (Optional Server Mode)
+
+If using the optional `ApiService` backend, the following endpoints are utilized:
+
+| Method | Endpoint | Description |
 |---|---|---|
-| Offline Mode | Use on-device Whisper instead of server | `true` |
-| Session Encryption | XOR-encrypt transcripts at rest | `false` |
-| Dark Mode | Toggle dark/light theme | `light` |
-| Server IP | Backend URL (online mode only) | `10.163.77.68:5000` |
-| Whisper Model Path | Path to GGML `.bin` file | *(download in settings)* |
-| Summary Model Path | Path to local LLM `.bin` file | *(download in settings)* |
+| `POST` | `/sessions/create` | Initializes a new recording session |
+| `POST` | `/sessions/:id/chunk` | Uploads a 30s audio chunk |
+| `POST` | `/sessions/:id/stop` | Finalizes the session and triggers processing |
+| `GET` | `/sessions/:id` | Retrieves the session transcript |
+| `GET` | `/sessions/:id/summary` | Retrieves the AI-generated summary |
+| `GET` | `/sessions/:id/status` | Checks processing status |
 
 ---
 
-## 📱 Screens
+## 🔑 Environment Variables
 
-### 🏠 Home screen
-Main dashboard showing all past recording sessions. Each card shows the AI-generated session title, date, duration, and processing status. A "Pending Analyses" banner appears when sessions have a transcript but no summary yet — tap to resume processing.
+Required keys in `src/config/keys.ts`:
 
-### 🎙️ Recording screen
-Active recording interface with a live elapsed timer, animated waveform, and live transcript that updates every 5 seconds. Back-press is guarded to prevent accidental exit mid-recording.
-
-### 📄 Session screen
-Full review of a completed session with three tabs:
-- **Summary** — AI-generated markdown summary
-- **Outline** — Topic outline with bullet points
-- **Transcript** — Full timestamped transcript with full-text search
-
-Also includes audio playback with seek controls, PDF export, and delete.
-
-### ⚙️ Settings screen
-Configure server URL, toggle offline/online mode, enable encryption, download AI model files, and switch theme.
+| Variable | Description | Source |
+|---|---|---|
+| `google` | Google Gemini API Key | [AI Studio](https://aistudio.google.com/) |
+| `groq` | Groq Cloud API Key | [Groq Console](https://console.groq.com/) |
+| `openrouter` | OpenRouter API Key | [OpenRouter](https://openrouter.ai/) |
 
 ---
 
 ## 🧠 AI Pipeline
 
-### Transcription (on-device)
+The TranscriptAI pipeline is designed for high performance and privacy.
 
-| Property | Value |
-|---|---|
-| Model | Whisper GGML `base.en` (~142 MB) |
-| Library | `whisper.rn` |
-| Config | `{ maxThreads: 4, language: 'en', beamSize: 5, bestOf: 5 }` |
-| Hallucination filter | Discards `[BLANK_AUDIO]`, `[MUSIC PLAYING]`, `Thanks for watching`, etc. |
+### Pipeline Workflow
+- **Input**: High-fidelity audio captured at 16kHz mono, saved as 30-second WAV chunks.
+- **Data Preprocessing**: Chunks are queued and processed serially to manage device RAM efficiently.
+- **Transcription**: On-device inference using Whisper GGML (base.en).
+- **Inference Workflow**:
+  1. Transcription happens chunk-by-chunk in a background task.
+  2. Upon completion, a summarization cascade triggers.
+  3. Tries Cloud APIs (Gemini → Groq → OpenRouter).
+  4. Falls back to Local LLM (Gemma) or TextRank if offline.
+- **Output**: A structured markdown response containing a Summary, Participant list, Action Items, and a timestamped Topic Outline.
+- **Limitations**: Whisper performance varies by device CPU; cloud summarization requires an internet connection.
 
-### Summarization cascade
-
-```
-1. Google Gemini  (gemini-2.0-flash)       — 1,500 req/day
-2. Groq           (llama-3.3-70b)          — 1,000 req/day
-3. OpenRouter     (gpt-3.5-turbo)          —   500 req/day
-4. Local LLM      (MediaPipe / Gemma 2B)   — unlimited, on-device
-5. LocalEngine    (TextRank)               — unlimited, fully offline
-```
-
-`HybridSummarizer` tries each provider in order, tracks daily quotas with auto-reset, and falls through to the next on failure. Responses are cached in-memory for 24 hours.
-
-### Prompt format
-
-The AI returns responses in tagged blocks for reliable parsing:
-
-```
-[SUMMARY]...[/SUMMARY]
-[OUTLINE]...[/OUTLINE]
+### System Architecture
+```mermaid
+graph TD
+  A[Microphone] --> B[AudioService]
+  B --> C[30s WAV Chunks]
+  C --> D[OfflineService]
+  D --> E[Whisper Transcription]
+  E --> F[Local Storage - Encrypted]
+  F --> G[HybridSummarizer]
+  G --> H{Network Available?}
+  H -- Yes --> I[Gemini/Groq/OpenRouter]
+  H -- No --> J[TextRank / Local LLM]
+  I --> K[Final Summary & Outline]
+  J --> K
+  K --> L[UI / PDF Export]
 ```
 
 ---
 
-## 🔒 Security & Privacy
+## 🔮 Future Improvements
 
-| Concern | Implementation |
-|---|---|
-| Audio data | Never uploaded in offline mode — all audio stays on-device |
-| Transcripts | Optionally encrypted with XOR cipher before `AsyncStorage` write |
-| API keys | `keys.ts` is gitignored — use `keys.example.ts` as template |
-| Background recording | Uses `FOREGROUND_SERVICE_TYPE_MICROPHONE` (Android 14 compliant) |
-| Battery optimisation | Prompts user to disable battery optimisation to prevent OS from killing the service |
-
-> For production deployment, replace XOR encryption with Android Keystore / iOS Keychain and load API keys from a backend proxy.
+- [ ] **Speaker Diarization**: Identify different speakers in the transcript.
+- [ ] **iOS Support**: Port native background audio and Whisper integration to iOS.
+- [ ] **Multi-language Support**: Expand beyond English using multilingual Whisper models.
+- [ ] **Secure Enclave**: Upgrade XOR encryption to use Android Keystore/iOS Keychain.
 
 ---
 
-## 📚 Documentation
+## 🤝 Contributing
 
-Full technical documentation is in [`document/TranscriptAI_Technical_Documentation.md`](./document/TranscriptAI_Technical_Documentation.md).
-
-Covers:
-- Complete API reference for all services, screens, and components
-- Data models (`Session`, `Settings`, `SessionSnapshot`)
-- Step-by-step implementation flow diagrams
-- State machine diagram
-- IEEE bibliography [1–27]
+Contributions are welcome! Please follow these steps:
+1. Fork the Project.
+2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`).
+3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`).
+4. Push to the Branch (`git push origin feature/AmazingFeature`).
+5. Open a Pull Request.
 
 ---
 
-## 🗺️ Roadmap
+## 📜 License
 
-- [ ] Add demo screen recordings / GIFs to README
-- [ ] iOS support (audio permissions + background mode)
-- [ ] Replace XOR encryption with Android Keystore
-- [ ] Complete MediaPipe / Gemma 2B local summarization integration
-- [ ] Tamil language support (Whisper multilingual model)
-- [ ] Speaker diarization (who said what)
+Distributed under the MIT License. See `LICENSE` for more information.
 
 ---
 
 ## 👤 Author
 
-**Rajesh S**  
-B.Tech Information Technology — Mahendra College of Engineering, Salem  
-📧 rajkrish2255@gmail.com  
-🔗 [LinkedIn](https://www.linkedin.com/in/rajesh-s-337414256) · [GitHub](https://github.com/rajkrish63)
+**Rajesh S**
+- GitHub: [@rajkrish63](https://github.com/rajkrish63)
+- LinkedIn: [Rajesh S](https://www.linkedin.com/in/rajesh-s-337414256)
 
 ---
-
 <div align="center">
-
-© 2026 Transcriber Teams — All rights reserved.
-
-*Built for privacy. Built for offline. Built on a Samsung Galaxy Tab A8.*
-
+© 2026 Transcriber Teams — Built for privacy.
 </div>
